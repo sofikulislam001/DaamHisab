@@ -1,0 +1,9 @@
+{
+  "name": "daam-hisab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ফয়সাল কম্পিউটার এন্ড স্টুডিওর দাম-খাতা: ছবি তুললেই পণ্যের দাম",
+  "scripts": {
+    "test": "node test/match.test.js"
+  }
+}
