@@ -45,6 +45,35 @@ RECEIVED = []          # (time, name, size) - GUI পড়ে
 LOCK = threading.Lock()
 
 
+def res_path(name):
+    base = getattr(sys, "_MEIPASS", BASE)
+    for d in (base, BASE):
+        p = os.path.join(d, name)
+        if os.path.exists(p):
+            return p
+    return None
+
+
+DISCOVERY_PORT = 8081
+
+
+def discovery_loop():
+    """অ্যাপ UDP broadcast দিয়ে PC খুঁজে নেয় - এখানে সাড়া দেয়।"""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("0.0.0.0", DISCOVERY_PORT))
+    except Exception:
+        return
+    while True:
+        try:
+            data, addr = s.recvfrom(64)
+            if data.startswith(b"FAYSAL_FIND"):
+                s.sendto(("FAYSAL|%d" % int(CFG["port"])).encode(), addr)
+        except Exception:
+            time.sleep(0.5)
+
+
 def local_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -119,7 +148,15 @@ display:flex;align-items:center;justify-content:center;font-size:12px;color:#f5b
 .ok{color:#6fdc8c}.er{color:#ff7b7b}.done{text-align:center;font-size:20px;color:#6fdc8c;margin-top:14px;display:none}
 </style></head><body><div class="wrap">
 <div class="hd"><div class="logo">📷</div><h1>__SHOP__</h1><div class="sub">আপনার ছবি / ফাইল এখানে থেকে সরাসরি দোকানে পাঠান</div></div>
+<div class="card" id="appcard" style="display:none">
+<b style="color:#f5b84a">📲 অ্যাপ দিয়ে পাঠান (Android)</b>
+<div style="font-size:13px;opacity:.8;margin-top:6px;line-height:1.6">১) নিচের বাটনে অ্যাপ নামান (ইন্টারনেট লাগবে না)<br>
+২) নামানো ফাইলে ট্যাপ করে ইনস্টল করুন (প্রয়োজনে "এই উৎস থেকে অনুমতি" দিন)<br>৩) ফিরে এসে "অ্যাপ খুলুন" চাপুন</div>
+<a class="btn" style="display:block;text-align:center;text-decoration:none" href="/app.apk" download>⬇️ অ্যাপ ডাউনলোড</a>
+<a class="btn" style="display:block;text-align:center;text-decoration:none;background:#3a2f28;color:#f5b84a" id="open">📂 অ্যাপ খুলুন</a>
+</div>
 <div class="card">
+<div style="font-size:13px;opacity:.7;margin-bottom:8px">অথবা অ্যাপ ছাড়াই এখান থেকে পাঠান:</div>
 <label>আপনার নাম (ঐচ্ছিক)</label><input type="text" id="who" placeholder="যেমন: রহিম" maxlength="30">
 <label class="pick" for="f">➕ ছবি বা ফাইল বেছে নিন<small>ছবি, PDF, Word, Excel</small></label>
 <input type="file" id="f" multiple style="display:none"
@@ -129,6 +166,8 @@ display:flex;align-items:center;justify-content:center;font-size:12px;color:#f5b
 <div class="done" id="done">✅ সব ফাইল দোকানে পৌঁছে গেছে</div>
 </div></div>
 <script>
+if(/Android/i.test(navigator.userAgent)){document.getElementById('appcard').style.display='block';
+document.getElementById('open').href='faysal://send?host='+location.host;}
 const f=document.getElementById('f'),list=document.getElementById('list'),go=document.getElementById('go'),
 who=document.getElementById('who'),done=document.getElementById('done');let files=[];
 f.onchange=()=>{files=files.concat([...f.files]);f.value='';render();};
@@ -188,6 +227,22 @@ class H(BaseHTTPRequestHandler):
             self._send(200, CUSTOMER_PAGE.replace("__SHOP__", SHOP_NAME))
         elif p == "/card":
             self._send(200, card_page())
+        elif p == "/app.apk":
+            ap = res_path("FaysalSend.apk")
+            if not ap:
+                return self._send(404, "অ্যাপ ফাইল নেই", "text/plain; charset=utf-8")
+            size = os.path.getsize(ap)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.android.package-archive")
+            self.send_header("Content-Disposition", 'attachment; filename="FaysalSend.apk"')
+            self.send_header("Content-Length", str(size))
+            self.end_headers()
+            with open(ap, "rb") as f:
+                while True:
+                    b = f.read(262144)
+                    if not b:
+                        break
+                    self.wfile.write(b)
         elif p == "/ping":
             self._send(200, "ok", "text/plain")
         else:
@@ -237,6 +292,7 @@ class H(BaseHTTPRequestHandler):
 def start_server():
     srv = ThreadingHTTPServer(("0.0.0.0", int(CFG["port"])), H)
     srv.daemon_threads = True
+    threading.Thread(target=discovery_loop, daemon=True).start()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
