@@ -1,0 +1,31 @@
+name: Build File Receiver EXE
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "file-receiver/**"
+      - ".github/workflows/build-file-receiver.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build exe
+        working-directory: file-receiver
+        run: |
+          pip install segno pyinstaller
+          pyinstaller --onefile --noconsole --name FaysalReceiver receiver.py
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: file-receiver-latest
+          name: Faysal File Receiver (EXE)
+          files: file-receiver/dist/FaysalReceiver.exe
