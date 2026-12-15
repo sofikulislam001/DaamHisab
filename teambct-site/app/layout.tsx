@@ -1,4 +1,1 @@
-import type { Metadata } from "next";
-import "./globals.css";
-export const metadata: Metadata = { title: "TeamBCT | BCT IT SOLUTIONS", description: "Build • Design • Grow — Powered by TeamBCT" };
-export default function RootLayout({children}:{children:React.ReactNode}) { return <html lang="en"><body>{children}</body></html>; }
+import "./globals.css"; export const metadata={title:"TeamBCT | BCT IT Solutions",description:"TeamBCT — digital services, creative design, technology learning and responsible cybersecurity."}; export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}
